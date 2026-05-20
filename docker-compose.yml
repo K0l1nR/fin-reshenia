@@ -1,0 +1,41 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - '5673:5672'
+      - '15673:15672'
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 10s
+      timeout: 30s
+      retries: 10
+      start_period: 60s
+
+  producer:
+    build: .
+    command: node dist/main
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      RABBITMQ_EXCHANGE: notifications.exchange
+      RABBITMQ_QUEUE: notifications.queue
+      RABBITMQ_ROUTING_KEY: notification.created
+    ports:
+      - '3000:3000'
+
+  consumer:
+    build: .
+    command: node dist/main.consumer
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      RABBITMQ_EXCHANGE: notifications.exchange
+      RABBITMQ_QUEUE: notifications.queue
+      RABBITMQ_ROUTING_KEY: notification.created
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
